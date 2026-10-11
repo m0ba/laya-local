@@ -1,0 +1,32 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Build app and DMG
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/build-local.sh
+
+      - name: Verify app, sidecar, and DMG
+        run: ./scripts/verify-local.sh
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: LayaLocal-macos-arm64
+          path: build/LayaLocal.dmg
+          if-no-files-found: error

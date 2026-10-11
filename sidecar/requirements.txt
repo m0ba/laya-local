@@ -1,0 +1,4 @@
+laya-mlx>=0.1.0
+fastmcp>=4.0.5
+huggingface-hub>=1.32.0
+numpy
