@@ -5,14 +5,16 @@
 
 ![Laya Local](docs/screenshot.png)
 
+窗口是紧凑的单列布局，实际大小固定为约 `6cm × 10cm`，不占桌面空间。
+
 ## 给小白的使用步骤
 
 1. 打开 `LayaLocal.app`。
-2. 模型地址保持默认：`aac6fef/laya-multilingual-mlx`。
-3. 国内网络建议保留“使用 hf-mirror.com”勾选。
-4. 点击“下载模型”，等待下载完成。
-5. 点击“启动服务”。
-6. 点击“复制 MCP 配置”，把它加到你的 Codex 配置中。
+2. 如果还没有模型，点击模型卡片右侧的设置按钮。
+3. 模型地址保持默认：`aac6fef/laya-multilingual-mlx`。
+4. 国内网络建议保留“使用 hf-mirror.com”勾选，然后点击“下载”。
+5. 回到主界面，点击“启动服务”。
+6. 点击“复制 MCP”，把它加到你的 Codex 配置中。
 
 本地 MCP 地址：
 
@@ -97,6 +99,21 @@ GH_TOKEN=你的_GitHub_Token ./scripts/publish-github.sh
 
 默认仓库名是 `m0ba/laya-local-app`，也可以用
 `LAYALOCAL_REPO=owner/name` 覆盖。不要把 Token 写进文件。
+
+## 发布到 GitHub Release
+
+推送 `v*` 标签后，`.github/workflows/release-macos.yml` 会自动构建并把
+DMG 上传到 GitHub Release：
+
+```bash
+GH_TOKEN=你的_GitHub_Token ./scripts/release-github.sh 1.0.0
+```
+
+这会创建 `v1.0.0` 标签，Actions 跑完后 Release 里会出现：
+
+```text
+LayaLocal-1.0.0.dmg
+```
 
 ## 模型地址
 

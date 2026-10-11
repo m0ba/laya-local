@@ -12,6 +12,9 @@ fi
 command -v uv >/dev/null || { echo "uv is required"; exit 1; }
 command -v swift >/dev/null || { echo "Swift is required"; exit 1; }
 
+APP_VERSION="${LAYA_APP_VERSION:-0.1.0}"
+BUILD_NUMBER="${LAYA_BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
+
 if [[ ! -x "sidecar/.venv/bin/python" ]]; then
   uv venv --python 3.12 sidecar/.venv
 fi
@@ -27,7 +30,7 @@ uv pip install \
 )
 
 swift build -c release --arch arm64
-"$ROOT/scripts/assemble-app.sh"
-"$ROOT/scripts/create-dmg.sh"
+"$ROOT/scripts/assemble-app.sh" "$APP_VERSION" "$BUILD_NUMBER"
+LAYA_APP_VERSION="$APP_VERSION" "$ROOT/scripts/create-dmg.sh"
 
 echo "Built: $ROOT/build/LayaLocal.dmg"

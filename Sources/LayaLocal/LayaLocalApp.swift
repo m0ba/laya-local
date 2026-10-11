@@ -8,10 +8,11 @@ struct LayaLocalApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(state)
-                .frame(minWidth: 840, minHeight: 580)
+                .frame(width: 170, height: 256)
         }
-        .defaultSize(width: 900, height: 620)
+        .defaultSize(width: 170, height: 256)
         .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
 
         MenuBarExtra("Laya Local", systemImage: "brain.head.profile") {
             MenuBarView()

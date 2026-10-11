@@ -4,6 +4,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/build/LayaLocal.app"
 DMG="$ROOT/build/LayaLocal.dmg"
+APP_VERSION="${LAYA_APP_VERSION:-}"
+VERSIONED_DMG="$ROOT/build/LayaLocal${APP_VERSION:+-$APP_VERSION}.dmg"
 STAGING="$(mktemp -d /tmp/layalocal-dmg.XXXXXX)"
 trap 'rm -rf "$STAGING"' EXIT
 
@@ -26,4 +28,7 @@ hdiutil create \
   -format UDZO \
   "$DMG" >/dev/null
 
+cp "$DMG" "$VERSIONED_DMG"
+
 echo "DMG: $DMG"
+echo "Versioned DMG: $VERSIONED_DMG"
