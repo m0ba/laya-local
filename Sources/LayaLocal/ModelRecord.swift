@@ -13,8 +13,11 @@ struct ModelRecord: Identifiable, Codable, Hashable {
     }
 
     var displayName: String {
+        if id.hasPrefix("local/") && id.contains("laya-multilingual") {
+            return "Laya 多语言 · 本地"
+        }
         if id == "aac6fef/laya-multilingual-mlx" {
-            return "Laya 多语言"
+            return "Laya 多语言 · 网络"
         }
         if name.count <= 18 {
             return name
@@ -25,4 +28,8 @@ struct ModelRecord: Identifiable, Codable, Hashable {
 
 struct SidecarModelList: Codable {
     var models: [ModelRecord]
+}
+
+struct SidecarDone: Codable {
+    var model: ModelRecord
 }

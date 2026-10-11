@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tarfile
 import threading
@@ -204,6 +205,43 @@ def remove_model(model: str, data_dir: Path) -> None:
     emit({"type": "removed", "model": model})
 
 
+def clone_or_copy(source: Path, target: Path) -> None:
+    if target.exists():
+        shutil.rmtree(target)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    if sys.platform == "darwin":
+        result = subprocess.run(
+            ["/usr/bin/ditto", "--clone", str(source), str(target)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            return
+
+    shutil.copytree(source, target)
+
+
+def import_model(source: str, data_dir: Path, name: str | None) -> None:
+    ensure_layout(data_dir)
+    source_path = Path(source).expanduser().resolve()
+    if not source_path.is_dir():
+        raise SystemExit(f"local model directory not found: {source_path}")
+
+    model_name = (name or source_path.name).strip() or source_path.name
+    target = data_dir / "models" / safe_name(f"local/{model_name}")
+    emit({"type": "status", "message": f"导入 {source_path.name}"})
+    clone_or_copy(source_path, target)
+
+    if not any(target.glob("*.safetensors")):
+        raise SystemExit("local model directory does not contain *.safetensors")
+
+    model_id = f"local/{model_name}"
+    record = record_for(model_id, f"local:{source_path}", target)
+    upsert_record(data_dir, record)
+    emit({"type": "done", "model": record})
+
+
 def list_models(data_dir: Path) -> None:
     ensure_layout(data_dir)
     index = load_index(data_dir)
@@ -296,6 +334,11 @@ def parser() -> argparse.ArgumentParser:
     remove.add_argument("--model", required=True)
     remove.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
 
+    import_cmd = sub.add_parser("import")
+    import_cmd.add_argument("--source", required=True)
+    import_cmd.add_argument("--name", default=None)
+    import_cmd.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+
     serve = sub.add_parser("serve")
     serve.add_argument("--model", required=True)
     serve.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
@@ -316,6 +359,8 @@ def main() -> int:
         download_model(args.model, data_dir, args.mirror)
     elif args.command == "remove":
         remove_model(args.model, data_dir)
+    elif args.command == "import":
+        import_model(args.source, data_dir, args.name)
     elif args.command == "serve":
         serve_model(args.model, data_dir, args.host, args.port, args.mirror)
     return 0

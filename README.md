@@ -1,20 +1,23 @@
 # Laya Local
 
+<img src="docs/icon.png" width="96" alt="Laya Local icon">
+
 一个给 Apple Silicon Mac 使用的原生本地决策模型 App。安装后只需要三步：
 输入 Hugging Face 模型地址、点击下载、点击启动服务。
 
 ![Laya Local](docs/screenshot.png)
 
-窗口是紧凑的单列布局，实际大小固定为约 `6cm × 10cm`，不占桌面空间。
+窗口是紧凑的单列布局，实际大小固定为约 `10cm × 16cm`，不占桌面空间。
 
 ## 给小白的使用步骤
 
 1. 打开 `LayaLocal.app`。
-2. 如果还没有模型，点击模型卡片右侧的设置按钮。
-3. 模型地址保持默认：`aac6fef/laya-multilingual-mlx`。
+2. 点击模型区域的 `+`。
+3. 选择“网络”，地址保持默认：`aac6fef/laya-multilingual-mlx`。
 4. 国内网络建议保留“使用 hf-mirror.com”勾选，然后点击“下载”。
-5. 回到主界面，点击“启动服务”。
-6. 点击“复制 MCP”，把它加到你的 Codex 配置中。
+5. 也可以选择“本地”，导入已经存在的本地模型文件夹。
+6. 回到主界面，选中模型，点击“启动服务”。
+7. 点击“复制 MCP”，把它加到你的 Codex 配置中。
 
 本地 MCP 地址：
 

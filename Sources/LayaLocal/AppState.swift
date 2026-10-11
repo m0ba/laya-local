@@ -5,11 +5,16 @@ import Foundation
 @MainActor
 final class AppState: ObservableObject {
     @Published var models: [ModelRecord] = []
-    @Published var selectedModelID: String?
+    @Published var selectedModelID: String? = UserDefaults.standard.string(forKey: "LayaLocal.selectedModelID") {
+        didSet {
+            UserDefaults.standard.set(selectedModelID, forKey: "LayaLocal.selectedModelID")
+        }
+    }
     @Published var modelSource = "aac6fef/laya-multilingual-mlx"
     @Published var useMirror = true
     @Published var statusMessage = "就绪"
     @Published var isDownloading = false
+    @Published var isImporting = false
     @Published var isServiceRunning = false
     @Published var logs: [String] = []
     @Published var errorMessage: String?
@@ -36,11 +41,15 @@ final class AppState: ObservableObject {
         models.first { $0.id == selectedModelID }
     }
 
+    var isBusy: Bool {
+        isDownloading || isImporting
+    }
+
     var mcpEndpoint: String {
         "http://127.0.0.1:8742/mcp"
     }
 
-    func refreshModels() {
+    func refreshModels(selecting modelID: String? = nil) {
         runSidecar(["list", "--data-dir", dataDir.path]) { [weak self] result in
             guard let self else { return }
             switch result {
@@ -48,7 +57,12 @@ final class AppState: ObservableObject {
                 do {
                     let decoded = try JSONDecoder().decode(SidecarModelList.self, from: Data(output.utf8))
                     self.models = decoded.models.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-                    if self.selectedModelID == nil {
+                    if let modelID, self.models.contains(where: { $0.id == modelID }) {
+                        self.selectedModelID = modelID
+                    } else if let current = self.selectedModelID,
+                              self.models.contains(where: { $0.id == current }) {
+                        self.selectedModelID = current
+                    } else {
                         self.selectedModelID = self.models.first?.id
                     }
                 } catch {
@@ -78,14 +92,40 @@ final class AppState: ObservableObject {
             guard let self else { return }
             self.isDownloading = false
             switch result {
-            case .success:
+            case .success(let output):
                 self.statusMessage = "模型下载完成"
                 self.appendLog("模型下载完成")
-                self.refreshModels()
+                self.refreshModels(selecting: self.doneModel(from: output)?.id)
             case .failure(let error):
                 self.statusMessage = "下载失败"
                 self.errorMessage = error.localizedDescription
                 self.appendLog("下载失败：\(error.localizedDescription)")
+            }
+        }
+    }
+
+    func importLocalModel(from url: URL) {
+        isImporting = true
+        errorMessage = nil
+        statusMessage = "正在导入 \(url.lastPathComponent)"
+        appendLog("导入本地模型：\(url.path)")
+        runSidecar([
+            "import",
+            "--source", url.path,
+            "--name", url.lastPathComponent,
+            "--data-dir", dataDir.path,
+        ]) { [weak self] result in
+            guard let self else { return }
+            self.isImporting = false
+            switch result {
+            case .success(let output):
+                self.statusMessage = "本地模型已导入"
+                self.appendLog("本地模型已导入")
+                self.refreshModels(selecting: self.doneModel(from: output)?.id)
+            case .failure(let error):
+                self.statusMessage = "导入失败"
+                self.errorMessage = error.localizedDescription
+                self.appendLog("导入失败：\(error.localizedDescription)")
             }
         }
     }
@@ -196,6 +236,16 @@ final class AppState: ObservableObject {
         if logs.count > 300 {
             logs.removeFirst(logs.count - 300)
         }
+    }
+
+    private func doneModel(from output: String) -> ModelRecord? {
+        for line in output.split(separator: "\n").reversed() {
+            guard let data = line.data(using: .utf8) else { continue }
+            if let done = try? JSONDecoder().decode(SidecarDone.self, from: data) {
+                return done.model
+            }
+        }
+        return nil
     }
 
     private func sidecarEnvironment() -> [String: String] {

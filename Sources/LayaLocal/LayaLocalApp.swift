@@ -8,9 +8,9 @@ struct LayaLocalApp: App {
         WindowGroup {
             ContentView()
                 .environmentObject(state)
-                .frame(width: 170, height: 256)
+                .frame(width: 283, height: 425)
         }
-        .defaultSize(width: 170, height: 256)
+        .defaultSize(width: 283, height: 425)
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
 

@@ -19,6 +19,7 @@ PY
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/LayaLocal" "$APP/Contents/MacOS/LayaLocal"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+cp "$ROOT/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT/THIRD_PARTY_LICENSES.md" "$APP/Contents/Resources/THIRD_PARTY_LICENSES.md"
 cp -R "$ROOT/sidecar/dist/laya-sidecar" "$APP/Contents/Resources/laya-sidecar"
 
