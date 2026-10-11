@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var showAddSheet = false
     @State private var showDetailSheet = false
     @State private var showSettingsSheet = false
+    @State private var showHelpSheet = false
     @State private var copiedHandoff = false
 
     var body: some View {
@@ -33,6 +34,10 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showSettingsSheet) {
             SettingsSheet()
+                .environmentObject(state)
+        }
+        .sheet(isPresented: $showHelpSheet) {
+            HelpSheet()
                 .environmentObject(state)
         }
         .confirmationDialog(
@@ -301,22 +306,13 @@ struct ContentView: View {
             Spacer(minLength: 0)
 
             Button {
-                state.openDataFolder()
+                showHelpSheet = true
             } label: {
-                Image(systemName: "folder")
+                Image(systemName: "questionmark.circle")
             }
             .buttonStyle(.bordered)
             .controlSize(.small)
-            .help("打开数据目录")
-
-            Button {
-                state.openLogs()
-            } label: {
-                Image(systemName: "doc.text.magnifyingglass")
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .help("打开日志")
+            .help("帮助和关于")
         }
         .frame(height: 26)
     }
@@ -399,9 +395,13 @@ private struct AddModelSheet: View {
                     dismiss()
                 } label: {
                     Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(.quaternary.opacity(0.5), in: Circle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+                .help("关闭")
             }
 
             Picker("", selection: $mode) {
@@ -777,6 +777,187 @@ private struct SettingsSheet: View {
         .onAppear {
             portText = String(state.mcpPort)
         }
+    }
+}
+
+private struct HelpSheet: View {
+    @EnvironmentObject private var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var closeHovered = false
+
+    private let repositoryURL = URL(string: "https://github.com/m0ba/laya-local-app")!
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(width: 58, height: 58)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Laya Local")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("本地决策模型 macOS App")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                    Text("v\(versionText)")
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(.quaternary.opacity(0.4), in: Capsule())
+                }
+
+                Spacer(minLength: 0)
+
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(closeHovered ? Color.primary : Color.secondary)
+                        .frame(width: 26, height: 26)
+                        .background(
+                            Circle()
+                                .fill(closeHovered ? Color.primary.opacity(0.14) : Color.primary.opacity(0.06))
+                        )
+                        .overlay {
+                            Circle()
+                                .strokeBorder(Color.primary.opacity(0.09))
+                        }
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .onHover { closeHovered = $0 }
+                .help("关闭")
+            }
+
+            infoSection("程序信息") {
+                infoRow("person", "作者", "m0ba")
+                repoRow
+                infoRow("doc.text", "许可", "App MIT · Laya/Laya-MLX Apache-2.0")
+            }
+
+            infoSection("本机数据") {
+                infoRow("folder", "目录", state.dataDir.path)
+                Text("模型、缓存和日志都保存在这里，不会散落到其他目录。")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                Text("快捷操作")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+
+                HStack(spacing: 8) {
+                    quickAction("复制地址", "doc.on.doc") {
+                        copyToPasteboard(repositoryURL.absoluteString)
+                    }
+                    quickAction("复制版本", "info.circle") {
+                        copyToPasteboard("Laya Local \(versionText) · https://github.com/m0ba/laya-local-app")
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    quickAction("数据目录", "folder") {
+                        state.openDataFolder()
+                    }
+                    quickAction("查看日志", "doc.text.magnifyingglass") {
+                        state.openLogs()
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 390)
+    }
+
+    private var versionText: String {
+        let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.7.0"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        if let build, !build.isEmpty {
+            return "\(short) (\(build))"
+        }
+        return short
+    }
+
+    private func quickAction(
+        _ title: String,
+        _ icon: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 10, weight: .medium))
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.regular)
+    }
+
+    private var repoRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "link")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 14)
+            Text("仓库")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .leading)
+            Link("github.com/m0ba/laya-local-app", destination: repositoryURL)
+                .font(.system(size: 9.5, design: .monospaced))
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button {
+                NSWorkspace.shared.open(repositoryURL)
+            } label: {
+                Label("打开", systemImage: "arrow.up.right.square")
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+        }
+    }
+
+    private func infoSection<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+            content()
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.18), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func infoRow(_ icon: String, _ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: icon)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 14)
+            Text(label)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .leading)
+            Text(value)
+                .font(.system(size: 9.5, design: .monospaced))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
 }
 
