@@ -294,6 +294,7 @@ struct ContentView: View {
                 Image(systemName: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .controlSize(.small)
             .help("更多复制格式")
 
@@ -423,7 +424,7 @@ private struct AddModelSheet: View {
 
     private var networkForm: some View {
         VStack(alignment: .leading, spacing: 10) {
-            recommendedMenu
+            recommendedGrid
 
             Text("Hugging Face 仓库 ID、模型地址或 zip/tar.gz 直链")
                 .font(.system(size: 10))
@@ -453,30 +454,81 @@ private struct AddModelSheet: View {
         }
     }
 
-    private var recommendedMenu: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(RecommendedModels.all) { item in
-                    Button {
-                        state.modelSource = item.repoID
-                    } label: {
-                        Text("\(item.name) · \(item.summary)")
-                    }
-                }
-            } label: {
-                Label("常用决策模型", systemImage: "sparkles")
-            }
-            .menuStyle(.borderlessButton)
-            .controlSize(.small)
-
-            Spacer(minLength: 0)
-
-            if let recommended = RecommendedModels.all.first(where: { $0.repoID == state.modelSource }) {
-                Text(recommended.shortTag)
+    private var recommendedGrid: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 5) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.tint)
+                Text("常用决策模型")
+                    .font(.system(size: 11, weight: .semibold))
+                Spacer(minLength: 0)
+                Text("点击即填入")
                     .font(.system(size: 9))
                     .foregroundStyle(.secondary)
             }
+
+            ScrollView {
+                VStack(spacing: 5) {
+                    ForEach(RecommendedModels.all) { item in
+                        let selected = state.modelSource == item.repoID
+                        Button {
+                            state.modelSource = item.repoID
+                        } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                HStack(spacing: 5) {
+                                    Text(item.name)
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .lineLimit(1)
+                                    Text(item.sourceLabel)
+                                        .font(.system(size: 8, weight: .medium))
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(.quaternary.opacity(0.45), in: Capsule())
+                                    Spacer(minLength: 0)
+                                    if selected {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 10, weight: .semibold))
+                                            .foregroundStyle(.tint)
+                                    }
+                                }
+
+                                Text("\(item.sizeLabel) · \(item.contextLabel) · \(item.languageLabel)")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+
+                                Text(item.summary)
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
+                            .background(
+                                selected ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.035),
+                                in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .frame(maxHeight: 178)
+
+            if let recommended = RecommendedModels.all.first(where: { $0.repoID == state.modelSource }) {
+                Text("已选：\(recommended.repoID)")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
         }
+        .padding(8)
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var localForm: some View {
@@ -732,7 +784,10 @@ private struct RecommendedModel: Identifiable {
     let id: String
     let repoID: String
     let name: String
-    let shortTag: String
+    let sourceLabel: String
+    let sizeLabel: String
+    let contextLabel: String
+    let languageLabel: String
     let summary: String
 }
 
@@ -742,29 +797,41 @@ private enum RecommendedModels {
             id: "multilingual",
             repoID: "aac6fef/laya-multilingual-mlx",
             name: "Laya 多语言",
-            shortTag: "官方 · 多语言",
-            summary: "1024 tokens，中文和多语言通用决策"
+            sourceLabel: "官方",
+            sizeLabel: "约 678 MB",
+            contextLabel: "1024 tokens",
+            languageLabel: "多语言",
+            summary: "通用决策，适合中文、英文和多语言工单分类"
         ),
         RecommendedModel(
             id: "chinese",
             repoID: "ZLHAOOO/laya-mlx-zh",
             name: "Laya 中文微调",
-            shortTag: "社区 · 中文",
-            summary: "中文场景增强，适合中文工单和分类"
+            sourceLabel: "社区",
+            sizeLabel: "约 678 MB",
+            contextLabel: "1024 tokens",
+            languageLabel: "中文 / 英文",
+            summary: "中文场景增强，适合中文退款、意图和分类任务"
         ),
         RecommendedModel(
             id: "typed",
             repoID: "aac6fef/laya-typed-decisions-mlx",
             name: "Laya 类型化决策",
-            shortTag: "官方 · 英文",
-            summary: "结构化 choice/score/noul 决策"
+            sourceLabel: "官方",
+            sizeLabel: "约 846 MB",
+            contextLabel: "1024 tokens",
+            languageLabel: "英文",
+            summary: "类型化选择、打分、布尔决策，适合结构化路由"
         ),
         RecommendedModel(
             id: "base",
             repoID: "aac6fef/laya-mlx",
             name: "Laya 英文基础",
-            shortTag: "官方 · 英文",
-            summary: "512 tokens，轻量英文场景"
+            sourceLabel: "官方",
+            sizeLabel: "约 850 MB",
+            contextLabel: "512 tokens",
+            languageLabel: "英文",
+            summary: "英文基础版，上下文较短，适合轻量英文场景"
         ),
     ]
 }

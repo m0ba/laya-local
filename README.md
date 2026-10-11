@@ -7,6 +7,10 @@
 
 ![Laya Local](docs/screenshot.png)
 
+推荐模型卡片会显示模型大小、上下文长度、语言和适用场景：
+
+![推荐模型](docs/recommend-models.png)
+
 窗口是紧凑的单列布局，实际大小固定为约 `10cm × 16cm`，不占桌面空间。
 
 ## 给小白的使用步骤
@@ -51,7 +55,8 @@ http://127.0.0.1:8742/mcp
 - Show model details, file counts, and required components.
 - Copy a complete AI handoff prompt with MCP config and skill rules.
 - Export logs and clean download caches.
-- Show a curated list of compatible Laya decision models.
+- Show a curated list of compatible Laya decision models with size, context,
+  language, source, and use-case details.
 - Start and stop the local MCP service.
 - Menu bar controls.
 
