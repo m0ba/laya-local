@@ -17,7 +17,7 @@
 4. 国内网络建议保留“使用 hf-mirror.com”勾选，然后点击“下载”。
 5. 也可以选择“本地”，导入已经存在的本地模型文件夹。
 6. 回到主界面，选中模型，点击“启动服务”。
-7. 点击“复制 MCP”，把它加到你的 Codex 配置中。
+7. 点击“复制给 AI”，把完整 MCP 配置、工具说明和技能规则直接发给 AI 客户端。
 
 本地 MCP 地址：
 
@@ -42,12 +42,17 @@ http://127.0.0.1:8742/mcp
 
 ## Features
 
-- Enter a Hugging Face repository ID or URL.
-- Download the model into Application Support.
-- Uninstall a model from the app.
+- Add a network model from a Hugging Face repository ID, URL, or archive.
+- Import a local Laya-MLX model folder with validation.
+- Keep multiple models and remember the selected one.
+- Show download progress with a cancel button.
+- Run a built-in model speed and health check.
+- Detect port conflicts and let the user change the MCP port.
+- Show model details, file counts, and required components.
+- Copy a complete AI handoff prompt with MCP config and skill rules.
+- Export logs and clean download caches.
+- Show a curated list of compatible Laya decision models.
 - Start and stop the local MCP service.
-- Copy a Codex MCP configuration snippet.
-- Open the data directory and logs.
 - Menu bar controls.
 
 ## Requirements

@@ -4,7 +4,9 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var state: AppState
     @State private var showAddSheet = false
-    @State private var copiedConfig = false
+    @State private var showDetailSheet = false
+    @State private var showSettingsSheet = false
+    @State private var copiedHandoff = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -21,6 +23,16 @@ struct ContentView: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $showAddSheet) {
             AddModelSheet()
+                .environmentObject(state)
+        }
+        .sheet(isPresented: $showDetailSheet) {
+            if let model = state.selectedModel {
+                ModelDetailSheet(model: model)
+                    .environmentObject(state)
+            }
+        }
+        .sheet(isPresented: $showSettingsSheet) {
+            SettingsSheet()
                 .environmentObject(state)
         }
         .confirmationDialog(
@@ -55,9 +67,19 @@ struct ContentView: View {
 
             Spacer(minLength: 0)
 
-            Text(state.isServiceRunning ? "服务运行中" : "服务未启动")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(state.isServiceRunning ? Color.green : Color.secondary)
+            Circle()
+                .fill(state.isServiceRunning ? Color.green : Color.secondary.opacity(0.45))
+                .frame(width: 6, height: 6)
+
+            Button {
+                showSettingsSheet = true
+            } label: {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help("设置")
         }
         .frame(height: 30)
     }
@@ -65,15 +87,9 @@ struct ContentView: View {
     private var serviceCard: some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
-                Label(
-                    state.isServiceRunning ? "运行中" : "未启动",
-                    systemImage: state.isServiceRunning ? "bolt.fill" : "bolt.slash"
-                )
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(state.isServiceRunning ? Color.green : Color.secondary)
-
+                Text(state.isServiceRunning ? "服务运行中" : "服务未启动")
+                    .font(.system(size: 11, weight: .semibold))
                 Spacer(minLength: 0)
-
                 Text(state.statusMessage)
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
@@ -81,19 +97,47 @@ struct ContentView: View {
                     .truncationMode(.tail)
             }
 
-            Button {
-                state.isServiceRunning ? state.stopService() : state.startService()
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: state.isServiceRunning ? "stop.fill" : "play.fill")
-                    Text(state.isServiceRunning ? "停止服务" : "启动服务")
+            if state.isDownloading {
+                VStack(alignment: .leading, spacing: 5) {
+                    ProgressView(value: state.downloadProgress ?? 0)
+                        .progressViewStyle(.linear)
+                    HStack(spacing: 6) {
+                        Text(progressLabel)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        Button("取消") {
+                            state.cancelDownload()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.mini)
+                    }
                 }
-                .font(.system(size: 12, weight: .medium))
-                .frame(maxWidth: .infinity)
+            } else if state.isImporting || state.isChecking {
+                HStack(spacing: 6) {
+                    ProgressView()
+                        .controlSize(.mini)
+                    Text(state.statusMessage)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(height: 28)
+            } else {
+                Button {
+                    state.isServiceRunning ? state.stopService() : state.startService()
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: state.isServiceRunning ? "stop.fill" : "play.fill")
+                        Text(state.isServiceRunning ? "停止服务" : "启动服务")
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(state.models.isEmpty)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
-            .disabled(state.models.isEmpty)
         }
         .compactCard()
     }
@@ -121,6 +165,16 @@ struct ContentView: View {
                 .help("卸载选中的模型")
 
                 Button {
+                    showDetailSheet = true
+                } label: {
+                    Image(systemName: "info.circle")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .disabled(state.selectedModel == nil)
+                .help("模型详情")
+
+                Button {
                     showAddSheet = true
                 } label: {
                     Image(systemName: "plus")
@@ -130,17 +184,7 @@ struct ContentView: View {
                 .help("添加本地或网络模型")
             }
 
-            if state.isBusy {
-                HStack(spacing: 6) {
-                    ProgressView()
-                        .controlSize(.mini)
-                    Text(state.statusMessage)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(height: 28)
-            } else if state.models.isEmpty {
+            if state.models.isEmpty {
                 Text("点击 + 添加模型")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
@@ -170,10 +214,11 @@ struct ContentView: View {
                 Image(systemName: "link")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
-                Text("127.0.0.1:8742")
+                Text(state.mcpEndpoint)
                     .font(.system(size: 10, design: .monospaced))
                     .textSelection(.enabled)
-                    .help(state.mcpEndpoint)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
                 Spacer(minLength: 0)
                 Circle()
                     .fill(state.isServiceRunning ? Color.green : Color.secondary.opacity(0.45))
@@ -226,20 +271,31 @@ struct ContentView: View {
     private var footer: some View {
         HStack(spacing: 6) {
             Button {
-                state.copyMCPConfig()
-                copiedConfig = true
+                state.copyAIHandoff()
+                copiedHandoff = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                    copiedConfig = false
+                    copiedHandoff = false
                 }
             } label: {
                 Label(
-                    copiedConfig ? "已复制" : "复制 MCP",
-                    systemImage: copiedConfig ? "checkmark" : "doc.on.doc"
+                    copiedHandoff ? "已复制" : "复制给 AI",
+                    systemImage: copiedHandoff ? "checkmark" : "sparkles"
                 )
                 .font(.system(size: 10))
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderedProminent)
             .controlSize(.small)
+
+            Menu {
+                Button("复制 Codex TOML") { state.copyCodexConfig() }
+                Button("复制 mcpServers JSON") { state.copyJSONConfig() }
+                Button("只复制 MCP 地址") { state.copyEndpoint() }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .controlSize(.small)
+            .help("更多复制格式")
 
             Spacer(minLength: 0)
 
@@ -262,6 +318,19 @@ struct ContentView: View {
             .help("打开日志")
         }
         .frame(height: 26)
+    }
+
+    private var progressLabel: String {
+        if let progress = state.downloadProgress {
+            return String(format: "%d%% · %@ / %@",
+                          Int(progress * 100),
+                          ByteCountFormatter.string(fromByteCount: state.downloadBytes, countStyle: .file),
+                          ByteCountFormatter.string(fromByteCount: state.downloadTotalBytes, countStyle: .file))
+        }
+        if state.downloadBytes > 0 {
+            return ByteCountFormatter.string(fromByteCount: state.downloadBytes, countStyle: .file)
+        }
+        return "准备下载…"
     }
 }
 
@@ -349,11 +418,13 @@ private struct AddModelSheet: View {
             }
         }
         .padding(16)
-        .frame(width: 300)
+        .frame(width: 310)
     }
 
     private var networkForm: some View {
         VStack(alignment: .leading, spacing: 10) {
+            recommendedMenu
+
             Text("Hugging Face 仓库 ID、模型地址或 zip/tar.gz 直链")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
@@ -382,11 +453,38 @@ private struct AddModelSheet: View {
         }
     }
 
+    private var recommendedMenu: some View {
+        HStack(spacing: 8) {
+            Menu {
+                ForEach(RecommendedModels.all) { item in
+                    Button {
+                        state.modelSource = item.repoID
+                    } label: {
+                        Text("\(item.name) · \(item.summary)")
+                    }
+                }
+            } label: {
+                Label("常用决策模型", systemImage: "sparkles")
+            }
+            .menuStyle(.borderlessButton)
+            .controlSize(.small)
+
+            Spacer(minLength: 0)
+
+            if let recommended = RecommendedModels.all.first(where: { $0.repoID == state.modelSource }) {
+                Text(recommended.shortTag)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var localForm: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("选择包含 *.safetensors 的本地模型文件夹。")
+            Text("需要 Laya-MLX 格式：*.safetensors、tokenizer、mlx_config.json/config.json。")
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
             Button {
                 chooseDirectory()
@@ -417,7 +515,7 @@ private struct AddModelSheet: View {
                         dismiss()
                     }
                 } label: {
-                    Label("导入", systemImage: "square.and.arrow.down")
+                    Label("校验并导入", systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.small)
@@ -438,6 +536,237 @@ private struct AddModelSheet: View {
             localDirectory = panel.url
         }
     }
+}
+
+private struct ModelDetailSheet: View {
+    let model: ModelRecord
+
+    @EnvironmentObject private var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var inspection: ModelInspection?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(model.displayName)
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+
+            if let inspection {
+                VStack(alignment: .leading, spacing: 6) {
+                    detailRow("路径", inspection.path)
+                    detailRow("来源", inspection.source)
+                    detailRow("大小", inspection.sizeLabel)
+                    detailRow("文件", "\(inspection.fileCount) 个 · safetensors \(inspection.safetensorsCount) 个")
+                    detailRow("组件", componentSummary(inspection))
+                }
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+            }
+
+            Divider()
+
+            HStack(spacing: 8) {
+                Button {
+                    state.runHealthCheck(for: model)
+                } label: {
+                    Label(state.isChecking ? "测速中…" : "模型测速", systemImage: "speedometer")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(state.isChecking)
+
+                Button(role: .destructive) {
+                    state.selectedModelID = model.id
+                    state.requestRemoveSelectedModel()
+                    dismiss()
+                } label: {
+                    Label("卸载", systemImage: "trash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            if let result = state.healthResult {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(String(format: "P50 %.1f ms · P95 %.1f ms · 平均 %.1f ms",
+                                result.p50Ms, result.p95Ms, result.avgMs))
+                        .font(.system(size: 11, weight: .medium))
+                    ForEach(result.samples, id: \.name) { sample in
+                        HStack {
+                            Text(sample.name)
+                            Spacer()
+                            Text(String(format: "%.1f ms", sample.ms))
+                        }
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(8)
+                .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 7))
+            }
+        }
+        .padding(16)
+        .frame(width: 320)
+        .onAppear {
+            inspection = state.inspect(model)
+        }
+    }
+
+    private func detailRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: 36, alignment: .leading)
+            Text(value)
+                .font(.system(size: 10, design: .monospaced))
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func componentSummary(_ inspection: ModelInspection) -> String {
+        [
+            inspection.hasConfig ? "config" : nil,
+            inspection.hasTokenizer ? "tokenizer" : nil,
+            inspection.hasManifest ? "manifest" : nil,
+            inspection.hasLicense ? "LICENSE" : nil,
+        ].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+private struct SettingsSheet: View {
+    @EnvironmentObject private var state: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var portText = ""
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("设置")
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("MCP 端口")
+                    .font(.system(size: 11, weight: .medium))
+                HStack(spacing: 8) {
+                    TextField("8742", text: $portText)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11, design: .monospaced))
+                        .frame(width: 90)
+                        .controlSize(.small)
+                    Button("保存") {
+                        if let error = state.setPort(portText) {
+                            message = error
+                        } else {
+                            message = "已保存"
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(state.isServiceRunning)
+                }
+                if let message {
+                    Text(message)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Divider()
+
+            HStack(spacing: 8) {
+                Button {
+                    state.exportLogs()
+                } label: {
+                    Label("导出日志", systemImage: "square.and.arrow.up")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+
+                Button {
+                    state.cleanCache()
+                } label: {
+                    Label("清理缓存", systemImage: "trash.slash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            Text("清理缓存不会删除模型，只清理下载缓存和临时文件。")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(width: 310)
+        .onAppear {
+            portText = String(state.mcpPort)
+        }
+    }
+}
+
+private struct RecommendedModel: Identifiable {
+    let id: String
+    let repoID: String
+    let name: String
+    let shortTag: String
+    let summary: String
+}
+
+private enum RecommendedModels {
+    static let all: [RecommendedModel] = [
+        RecommendedModel(
+            id: "multilingual",
+            repoID: "aac6fef/laya-multilingual-mlx",
+            name: "Laya 多语言",
+            shortTag: "官方 · 多语言",
+            summary: "1024 tokens，中文和多语言通用决策"
+        ),
+        RecommendedModel(
+            id: "chinese",
+            repoID: "ZLHAOOO/laya-mlx-zh",
+            name: "Laya 中文微调",
+            shortTag: "社区 · 中文",
+            summary: "中文场景增强，适合中文工单和分类"
+        ),
+        RecommendedModel(
+            id: "typed",
+            repoID: "aac6fef/laya-typed-decisions-mlx",
+            name: "Laya 类型化决策",
+            shortTag: "官方 · 英文",
+            summary: "结构化 choice/score/noul 决策"
+        ),
+        RecommendedModel(
+            id: "base",
+            repoID: "aac6fef/laya-mlx",
+            name: "Laya 英文基础",
+            shortTag: "官方 · 英文",
+            summary: "512 tokens，轻量英文场景"
+        ),
+    ]
 }
 
 private extension View {

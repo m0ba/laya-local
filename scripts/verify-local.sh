@@ -19,6 +19,9 @@ trap 'rm -rf "$TEST_DIR" "$IMPORT_DIR"' EXIT
 "$APP/Contents/Resources/laya-sidecar/laya-sidecar" status --data-dir "$TEST_DIR"
 "$APP/Contents/Resources/laya-sidecar/laya-sidecar" list --data-dir "$TEST_DIR"
 touch "$IMPORT_DIR/model.safetensors"
+mkdir -p "$IMPORT_DIR/tokenizer"
+touch "$IMPORT_DIR/tokenizer/tokenizer.json"
+touch "$IMPORT_DIR/mlx_config.json"
 "$APP/Contents/Resources/laya-sidecar/laya-sidecar" import \
   --source "$IMPORT_DIR" \
   --name verify-local \

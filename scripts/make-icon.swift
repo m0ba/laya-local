@@ -71,7 +71,7 @@ func render(size: Int) throws -> Data {
     context.clip()
 
     if let brain = symbolImage(name: "brain.head.profile", pointSize: side * 0.42, color: .white) {
-        let drawSide = side * 0.56
+        let drawSide = side * 0.672
         let drawRect = CGRect(
             x: (side - drawSide) / 2,
             y: (side - drawSide) / 2 - side * 0.005,
