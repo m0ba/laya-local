@@ -4,9 +4,17 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release 版本号（例如：v1.0.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: write  # 关键：创建 Release 需要写入权限
 
 jobs:
-  build:
+  build-and-release:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -24,9 +32,32 @@ jobs:
       - name: Verify app, sidecar, and DMG
         run: ./scripts/verify-local.sh
 
-      - name: Upload DMG
+      - name: Upload DMG as artifact
         uses: actions/upload-artifact@v4
         with:
           name: LayaLocal-macos-arm64
           path: build/LayaLocal.dmg
           if-no-files-found: error
+
+      - name: Determine Release Version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+          else
+            # push 触发时自动使用短 SHA 作为版本号，可改为其他策略
+            VERSION="v$(date +'%Y%m%d')-${GITHUB_SHA::7}"
+          fi
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "Release version: $VERSION"
+
+      - name: Create Release and Upload DMG
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.version }}
+          name: Release ${{ steps.version.outputs.version }}
+          draft: false
+          prerelease: false
+          files: build/LayaLocal.dmg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
